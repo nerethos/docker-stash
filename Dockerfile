@@ -52,6 +52,7 @@ RUN \
     --no-install-suggests \
     gnupg \
     ca-certificates \
+    git \
     libvips-tools \
     python3 \
     python3-pip \
