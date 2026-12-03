@@ -4,83 +4,82 @@ set -euo pipefail
 config_file="/root/.stash/config.yml"
 
 if [ ! -f "$config_file" ]; then
-    echo "Error: Config file not found at $config_file" >&2
-    echo "This appears to be a fresh install. Please run stash once to generate the config file." >&2
-    exit 1
-fi
-
-# Extract the plugins_path from the config file
-plugins_path=$(grep -E '^plugins_path:' "$config_file" | sed 's/plugins_path:[ ]*//')
-
-# Extract the scrapers_path from the config file
-scrapers_path=$(grep -E '^scrapers_path:' "$config_file" | sed 's/scrapers_path:[ ]*//')
-
-# Initialize an empty variable to store the contents
-all_requirements=""
-
-# Check if plugins_path was found
-if [ -z "$plugins_path" ]; then
-    echo "Warning: plugins_path not found in $config_file"
+    echo "Warning: Config file not found at $config_file" >&2
+    echo "This appears to be a fresh install. Skipping plugin/scraper dependency install; complete the setup wizard at http://<host>:9999" >&2
 else
-    echo "Parsing plugin dependencies"
-    # Find all requirements.txt files in plugins_path and process them
-    while IFS= read -r -d '' file; do
-        # Append the contents of the file to the variable
-        all_requirements+="$(cat "$file")"$'\n'
-    done < <(find "$plugins_path" -type f -name "requirements.txt" -print0)
-fi
+    # Extract the plugins_path from the config file
+    plugins_path=$(grep -E '^plugins_path:' "$config_file" | sed 's/plugins_path:[ ]*//')
 
-# Check if scrapers_path was found
-if [ -z "$scrapers_path" ]; then
-    echo "Warning: scrapers_path not found in $config_file"
-else
-    echo "Parsing scraper dependencies"
-    # Find all requirements.txt files in scrapers_path and process them
-    while IFS= read -r -d '' file; do
-        # Append the contents of the file to the variable
-        all_requirements+="$(cat "$file")"$'\n'
-    done < <(find "$scrapers_path" -type f -name "requirements.txt" -print0)
-fi
+    # Extract the scrapers_path from the config file
+    scrapers_path=$(grep -E '^scrapers_path:' "$config_file" | sed 's/scrapers_path:[ ]*//')
 
-# Check if any requirements were found
-if [ -z "$all_requirements" ]; then
-    echo "No requirements found in either path."
-else
-    # Define a temporary file for combined requirements
-    temp_requirements_file=$(mktemp)
+    # Initialize an empty variable to store the contents
+    all_requirements=""
 
-    # Write the combined requirements to the temporary file
-    echo "$all_requirements" >"$temp_requirements_file"
+    # Check if plugins_path was found
+    if [ -z "$plugins_path" ]; then
+        echo "Warning: plugins_path not found in $config_file"
+    else
+        echo "Parsing plugin dependencies"
+        # Find all requirements.txt files in plugins_path and process them
+        while IFS= read -r -d '' file; do
+            # Append the contents of the file to the variable
+            all_requirements+="$(cat "$file")"$'\n'
+        done < <(find "$plugins_path" -type f -name "requirements.txt" -print0)
+    fi
 
-    # Define the output file path
-    output_file="/root/.stash/requirements.txt"
+    # Check if scrapers_path was found
+    if [ -z "$scrapers_path" ]; then
+        echo "Warning: scrapers_path not found in $config_file"
+    else
+        echo "Parsing scraper dependencies"
+        # Find all requirements.txt files in scrapers_path and process them
+        while IFS= read -r -d '' file; do
+            # Append the contents of the file to the variable
+            all_requirements+="$(cat "$file")"$'\n'
+        done < <(find "$scrapers_path" -type f -name "requirements.txt" -print0)
+    fi
 
-    # Ensure the output directory exists
-    mkdir -p "$(dirname "$output_file")"
+    # Check if any requirements were found
+    if [ -z "$all_requirements" ]; then
+        echo "No requirements found in either path."
+    else
+        # Define a temporary file for combined requirements
+        temp_requirements_file=$(mktemp)
 
-    # Create a virtual environment and activate it
-    python3 -m venv ${PY_VENV}
-    source ${PY_VENV}/bin/activate
+        # Write the combined requirements to the temporary file
+        echo "$all_requirements" >"$temp_requirements_file"
 
-    # Install pip-tools
-    pip install pip-tools
+        # Define the output file path
+        output_file="/root/.stash/requirements.txt"
 
-    # Use pip-compile to resolve and deduplicate the requirements
-    pip-compile "$temp_requirements_file" --output-file "$output_file"
+        # Ensure the output directory exists
+        mkdir -p "$(dirname "$output_file")"
 
-    # Clean up the temporary file
-    rm "$temp_requirements_file"
+        # Create a virtual environment and activate it
+        python3 -m venv ${PY_VENV}
+        source ${PY_VENV}/bin/activate
 
-    echo "Deduplicated requirements have been saved to $output_file"
-    echo '───────────────────────────────────────
+        # Install pip-tools
+        pip install pip-tools
+
+        # Use pip-compile to resolve and deduplicate the requirements
+        pip-compile "$temp_requirements_file" --output-file "$output_file"
+
+        # Clean up the temporary file
+        rm "$temp_requirements_file"
+
+        echo "Deduplicated requirements have been saved to $output_file"
+        echo '───────────────────────────────────────
 
 Installing dependencies...
 
 ───────────────────────────────────────
-    '
+        '
 
-    # Install the dependencies from the output file
-    pip install -r $output_file
+        # Install the dependencies from the output file
+        pip install -r $output_file
+    fi
 fi
 
 PUID=${PUID:-911}
