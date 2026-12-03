@@ -44,41 +44,65 @@ else
     if [ -z "$all_requirements" ]; then
         echo "No requirements found in either path."
     else
-        # Define a temporary file for combined requirements
-        temp_requirements_file=$(mktemp)
-
-        # Write the combined requirements to the temporary file
-        echo "$all_requirements" >"$temp_requirements_file"
-
         # Define the output file path
         output_file="/root/.stash/requirements.txt"
 
-        # Ensure the output directory exists
-        mkdir -p "$(dirname "$output_file")"
+        # Resolve and install plugin/scraper dependencies. Every step is checked
+        # explicitly because `set -e` does not apply inside a function that is
+        # called as an `if` condition.
+        install_requirements() {
+            local requirements_file="$1"
 
-        # Create a virtual environment and activate it
-        python3 -m venv ${PY_VENV}
-        source ${PY_VENV}/bin/activate
+            # Ensure the output directory exists
+            mkdir -p "$(dirname "$output_file")" || return 1
 
-        # Install pip-tools
-        pip install pip-tools
+            # Create a virtual environment and activate it
+            python3 -m venv "${PY_VENV}" || return 1
+            source "${PY_VENV}/bin/activate" || return 1
 
-        # Use pip-compile to resolve and deduplicate the requirements
-        pip-compile "$temp_requirements_file" --output-file "$output_file"
+            # Install pip-tools
+            pip install pip-tools || return 1
 
-        # Clean up the temporary file
-        rm "$temp_requirements_file"
+            # Use pip-compile to resolve and deduplicate the requirements
+            pip-compile "$requirements_file" --output-file "$output_file" || return 1
 
-        echo "Deduplicated requirements have been saved to $output_file"
-        echo '───────────────────────────────────────
+            echo "Deduplicated requirements have been saved to $output_file"
+            echo '───────────────────────────────────────
 
 Installing dependencies...
 
 ───────────────────────────────────────
-        '
+            '
 
-        # Install the dependencies from the output file
-        pip install -r $output_file
+            # Install the dependencies from the output file
+            pip install -r "$output_file" || return 1
+        }
+
+        # Write the combined requirements to a temporary file
+        temp_requirements_file=$(mktemp)
+        echo "$all_requirements" >"$temp_requirements_file"
+
+        # A failure here must not stop Stash from starting: plugins with missing
+        # dependencies will fail on their own, but the app stays available.
+        if ! install_requirements "$temp_requirements_file"; then
+            echo '
+───────────────────────────────────────
+
+WARNING: Installing plugin/scraper Python dependencies failed.
+Stash will still start, but plugins or scrapers that need these
+dependencies may not work. See the pip output above for the cause.' >&2
+            if grep -qE '(^|[[:space:]@])git\+' "$temp_requirements_file" && ! command -v git >/dev/null 2>&1; then
+                echo '
+At least one requirements.txt uses a git+ URL, which needs git,
+and git is not installed in this image. Use the full image
+(nerethos/stash:latest), or see "Plugin Dependencies" in the README.' >&2
+            fi
+            echo '
+───────────────────────────────────────' >&2
+        fi
+
+        # Clean up the temporary file
+        rm -f "$temp_requirements_file"
     fi
 fi
 

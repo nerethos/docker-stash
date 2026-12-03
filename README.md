@@ -125,6 +125,14 @@ What you need: just make sure each plugin that needs Python deps ships a `requir
 
 Adding a new plugin? Restart the container so it rescans.
 
+If installing the dependencies fails, the container logs a warning and Stash starts anyway; plugins whose dependencies are missing won't work until it's fixed.
+
+**Plugins that install from git:** some plugins list requirements as `git+https://...` URLs, which need `git`. The full image (`latest`) includes it. The `lite` image leaves it out to stay small; if you need it there, build a small derived image:
+```dockerfile
+FROM nerethos/stash:lite
+RUN apk add --no-cache git
+```
+
 Manual tweaks:
 ```bash
 docker exec -it stash bash
@@ -259,6 +267,7 @@ Ensure host permissions are correct for the mounted volumes.
 * Confirm at least one `requirements.txt`
 * Restart container after adding plugins
 * Inspect `docker logs stash`
+* `Cannot find command 'git'` on the lite image: see [Plugin Dependencies](#plugin-dependencies)
 
 **Check venv contents**
 ```bash
