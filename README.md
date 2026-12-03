@@ -42,6 +42,8 @@ docker run -d \
 
 Then open: http://localhost:9999
 
+On first run with an empty `./config` volume, Stash opens its setup wizard. Plugin/scraper Python dependencies are installed on later starts, once `config.yml` exists.
+
 Need compose? Skip down to [examples](#docker-compose-examples).
 
 ## About
