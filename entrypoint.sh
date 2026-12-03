@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 # Path to the config file
-config_file="/root/.stash/config.yml"
+config_file="${STASH_CONFIG_FILE:-/root/.stash/config.yml}"
 
 if [ ! -f "$config_file" ]; then
     echo "Warning: Config file not found at $config_file" >&2
