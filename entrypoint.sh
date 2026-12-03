@@ -8,10 +8,10 @@ if [ ! -f "$config_file" ]; then
     echo "This appears to be a fresh install. Skipping plugin/scraper dependency install; complete the setup wizard at http://<host>:9999" >&2
 else
     # Extract the plugins_path from the config file
-    plugins_path=$(grep -E '^plugins_path:' "$config_file" | sed 's/plugins_path:[ ]*//')
+    plugins_path=$(grep -E '^plugins_path:' "$config_file" | sed 's/plugins_path:[ ]*//' || true)
 
     # Extract the scrapers_path from the config file
-    scrapers_path=$(grep -E '^scrapers_path:' "$config_file" | sed 's/scrapers_path:[ ]*//')
+    scrapers_path=$(grep -E '^scrapers_path:' "$config_file" | sed 's/scrapers_path:[ ]*//' || true)
 
     # Initialize an empty variable to store the contents
     all_requirements=""
